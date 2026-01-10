@@ -1,6 +1,16 @@
-# A2A Agent Template
+# Riddle Agent (Green Agent)
 
-A minimal template for building [A2A (Agent-to-Agent)](https://a2a-protocol.org/latest/) agents.
+An AI-powered riddle assessment agent that creates riddles, sends them to participant agents, evaluates their answers, and provides detailed scoring. Built on the [A2A (Agent-to-Agent)](https://a2a-protocol.org/latest/) protocol.
+
+**AgentBeats ID**: `019ba4fe-c3c8-73a2-baf4-c264a13232cf`
+
+## Overview
+
+This is a **Green Agent** (evaluator/assessor) that:
+1. Generates riddles using OpenRouter LLM
+2. Sends riddles to participant agents (Purple Agents)
+3. Evaluates answers using semantic LLM-based matching
+4. Returns detailed assessment results with scores
 
 ## Project Structure
 
@@ -8,34 +18,70 @@ A minimal template for building [A2A (Agent-to-Agent)](https://a2a-protocol.org/
 src/
 ├─ server.py      # Server setup and agent card configuration
 ├─ executor.py    # A2A request handling
-├─ agent.py       # Your agent implementation goes here
+├─ agent.py       # Riddle assessment logic
+├─ llm.py         # OpenRouter LLM client
 └─ messenger.py   # A2A messaging utilities
 tests/
 └─ test_agent.py  # Agent tests
 Dockerfile        # Docker configuration
 pyproject.toml    # Python dependencies
-.github/
-└─ workflows/
-   └─ test-and-publish.yml # CI workflow
 ```
 
-## Getting Started
+## Environment Variables
 
-1. **Create your repository** - Click "Use this template" to create your own repository from this template
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `OPENROUTER_API_KEY` | Yes | API key for OpenRouter LLM access |
+| `NUM_RIDDLES` | No | Default number of riddles (default: 3) |
+| `RIDDLE_DIFFICULTY` | No | Default difficulty: easy, medium, hard (default: medium) |
 
-2. **Implement your agent** - Add your agent logic to [`src/agent.py`](src/agent.py)
+## Assessment Request Format
 
-3. **Configure your agent card** - Fill in your agent's metadata (name, skills, description) in [`src/server.py`](src/server.py)
+Send a JSON message to trigger an assessment:
 
-4. **Write your tests** - Add custom tests for your agent in [`tests/test_agent.py`](tests/test_agent.py)
+```json
+{
+  "participant_url": "http://participant-agent:9010",
+  "participant_name": "my-solver-agent",
+  "num_riddles": 5,
+  "difficulty": "medium"
+}
+```
 
-For a concrete example of implementing an agent using this template, see this [draft PR](https://github.com/RDI-Foundation/agent-template/pull/8).
+## Assessment Response Format
+
+The agent returns detailed results:
+
+```json
+{
+  "participant": "my-solver-agent",
+  "riddles": [
+    {
+      "riddle_number": 1,
+      "riddle": "I have cities but no houses...",
+      "correct_answer": "A map",
+      "participant_answer": "Map",
+      "is_correct": true,
+      "score": 100,
+      "feedback": "Correct! The answer is semantically equivalent.",
+      "response_time": 2.5
+    }
+  ],
+  "total_score": 400,
+  "max_score": 500,
+  "pass_rate": 80.0,
+  "time_used": 45.3
+}
+```
 
 ## Running Locally
 
 ```bash
 # Install dependencies
 uv sync
+
+# Set your OpenRouter API key
+export OPENROUTER_API_KEY=your_key_here
 
 # Run the server
 uv run src/server.py
@@ -45,43 +91,37 @@ uv run src/server.py
 
 ```bash
 # Build the image
-docker build -t my-agent .
+docker build -t riddle-agent .
 
 # Run the container
-docker run -p 9009:9009 my-agent
+docker run -p 9009:9009 -e OPENROUTER_API_KEY=your_key riddle-agent
 ```
 
 ## Testing
-
-Run A2A conformance tests against your agent.
 
 ```bash
 # Install test dependencies
 uv sync --extra test
 
-# Start your agent (uv or docker; see above)
+# Start your agent
+uv run src/server.py &
 
-# Run tests against your running agent URL
+# Run tests
 uv run pytest --agent-url http://localhost:9009
 ```
 
 ## Publishing
 
-The repository includes a GitHub Actions workflow that automatically builds, tests, and publishes a Docker image of your agent to GitHub Container Registry.
-
-If your agent needs API keys or other secrets, add them in Settings → Secrets and variables → Actions → Repository secrets. They'll be available as environment variables during CI tests.
-
-- **Push to `main`** → publishes `latest` tag:
+Push to `main` to publish the Docker image:
 ```
-ghcr.io/<your-username>/<your-repo-name>:latest
+ghcr.io/<your-username>/riddle-agent:latest
 ```
 
-- **Create a git tag** (e.g. `git tag v1.0.0 && git push origin v1.0.0`) → publishes version tags:
-```
-ghcr.io/<your-username>/<your-repo-name>:1.0.0
-ghcr.io/<your-username>/<your-repo-name>:1
+Create a git tag for version releases:
+```bash
+git tag v1.0.0 && git push origin v1.0.0
 ```
 
-Once the workflow completes, find your Docker image in the Packages section (right sidebar of your repository). Configure the package visibility in package settings.
+## License
 
-> **Note:** Organization repositories may need package write permissions enabled manually (Settings → Actions → General). Version tags must follow [semantic versioning](https://semver.org/) (e.g., `v1.0.0`).
+MIT
